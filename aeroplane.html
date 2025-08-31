@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Fighter - Airplane Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a2980, #26d0ce);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            color: white;
+        }
+
+        .game-container {
+            position: relative;
+            width: 800px;
+            max-width: 100%;
+        }
+
+        .game-canvas {
+            background: linear-gradient(180deg, #87CEEB 0%, #1E90FF 100%);
+            border: 4px solid #2c3e50;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: block;
+            margin: 0 auto;
+        }
+
+        .game-ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+        }
+
+        .score-display {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .health-bar {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 5px;
+            border-radius: 10px;
+            width: 200px;
+        }
+
+        .health-fill {
+            background: linear-gradient(90deg, #ff6b6b, #ee5a24);
+            height: 20px;
+            border-radius: 8px;
+            transition: width 0.3s ease;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 20;
+            display: none;
+        }
+
+        .game-over h2 {
+            font-size: 36px;
+            color: #ff6b6b;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .final-score {
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+
+        .restart-btn {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .restart-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .controls-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 20;
+        }
+
+        .start-screen h1 {
+            font-size: 48px;
+            color: #00bfff;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .start-screen p {
+            margin-bottom: 30px;
+            font-size: 18px;
+            line-height: 1.6;
+        }
+
+        .start-btn {
+            background: linear-gradient(135deg, #00bfff, #1e90ff);
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .start-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.8;
+        }
+
+        @keyframes cloudMove {
+            from {
+                transform: translateX(-100px);
+            }
+            to {
+                transform: translateX(calc(100vw + 100px));
+            }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 600px) {
+            .game-canvas {
+                width: 100%;
+                height: 400px;
+            }
+            
+            .game-over h2 {
+                font-size: 28px;
+            }
+            
+            .start-screen h1 {
+                font-size: 32px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" class="game-canvas" width="800" height="500"></canvas>
+        
+        <div class="game-ui">
+            <div class="score-display">Score: <span id="score">0</span></div>
+            <div class="health-bar">
+                <div class="health-fill" id="healthBar" style="width: 100%"></div>
+            </div>
+        </div>
+
+        <div class="controls-info">
+            Controls: Arrow Keys to move, Space to shoot
+        </div>
+
+        <div id="startScreen" class="start-screen">
+            <h1>Sky Fighter</h1>
+            <p>Control your fighter plane and shoot down enemy aircraft!<br>Use arrow keys to move and space bar to fire.</p>
+            <button class="start-btn" onclick="startGame()">Start Game</button>
+        </div>
+
+        <div id="gameOver" class="game-over">
+            <h2>Game Over</h2>
+            <div class="final-score">Final Score: <span id="finalScore">0</span></div>
+            <button class="restart-btn" onclick="restartGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Game variables
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const healthBar = document.getElementById('healthBar');
+        const gameOverScreen = document.getElementById('gameOver');
+        const finalScoreElement = document.getElementById('finalScore');
+        const startScreen = document.getElementById('startScreen');
+
+        // Game state
+        let game = {
+            running: false,
+            score: 0,
+            playerHealth: 100,
+            enemies: [],
+            bullets: [],
+            clouds: [],
+            particles: []
+        };
+
+        // Player object
+        const player = {
+            x: 100,
+            y: canvas.height / 2 - 25,
+            width: 60,
+            height: 40,
+            speed: 5,
+            color: '#FF6B6B',
+            lastShot: 0,
+            shootDelay: 200 // ms between shots
+        };
+
+        // Key states
+        const keys = {
+            ArrowLeft: false,
+            ArrowRight: false,
+            ArrowUp: false,
+            ArrowDown: false,
+            Space: false
+        };
+
+        // Create background clouds
+        function createClouds() {
+            game.clouds = [];
+            for (let i = 0; i < 8; i++) {
+                game.clouds.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height * 0.7,
+                    size: Math.random() * 30 + 20,
+                    speed: Math.random() * 0.5 + 0.2
+                });
+            }
+        }
+
+        // Draw background clouds
+        function drawClouds() {
+            game.clouds.forEach(cloud => {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.size * 0.5, cloud.y - cloud.size * 0.2, cloud.size * 0.7, 0, Math.PI * 2);
+                ctx.arc(cloud.x - cloud.size * 0.5, cloud.y - cloud.size * 0.2, cloud.size * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Move clouds
+                cloud.x += cloud.speed;
+                if (cloud.x > canvas.width + cloud.size * 2) {
+                    cloud.x = -cloud.size * 2;
+                    cloud.y = Math.random() * canvas.height * 0.7;
+                }
+            });
+        }
+
+        // Draw player airplane
+        function drawPlayer() {
+            // Airplane body
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y);
+            ctx.lineTo(player.x + player.width, player.y + player.height / 2);
+            ctx.lineTo(player.x, player.y + player.height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Airplane cockpit
+            ctx.fillStyle = '#00BFFF';
+            ctx.beginPath();
+            ctx.arc(player.x + player.width * 0.6, player.y + player.height / 2, player.height * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Wings
+            ctx.fillStyle = '#EE5A24';
+            ctx.fillRect(player.x + player.width * 0.2, player.y - 5, player.width * 0.4, 5);
+            ctx.fillRect(player.x + player.width * 0.2, player.y + player.height, player.width * 0.4, 5);
+
+            // Engine exhaust
+            ctx.fillStyle = '#FFA500';
+            ctx.fillRect(player.x - 5, player.y + player.height * 0.3, 5, player.height * 0.4);
+        }
+
+        // Create enemy
+        function createEnemy() {
+            if (!game.running) return;
+            
+            if (Math.random() < 0.03) {
+                game.enemies.push({
+                    x: canvas.width,
+                    y: Math.random() * (canvas.height - 40),
+                    width: 40,
+                    height: 30,
+                    speed: Math.random() * 3 + 2,
+                    color: '#FF5252',
+                    health: 1
+                });
+            }
+        }
+
+        // Draw enemies
+        function drawEnemies() {
+            game.enemies.forEach((enemy, index) => {
+                // Enemy body
+                ctx.fillStyle = enemy.color;
+                ctx.beginPath();
+                ctx.moveTo(enemy.x, enemy.y);
+                ctx.lineTo(enemy.x - enemy.width, enemy.y + enemy.height / 2);
+                ctx.lineTo(enemy.x, enemy.y + enemy.height);
+                ctx.closePath();
+                ctx.fill();
+
+                // Move enemy
+                enemy.x -= enemy.speed;
+
+                // Remove if off screen
+                if (enemy.x + enemy.width < 0) {
+                    game.enemies.splice(index, 1);
+                }
+            });
+        }
+
+        // Create bullet
+        function createBullet() {
+            if (!game.running) return;
+            
+            const now = Date.now();
+            if (now - player.lastShot > player.shootDelay) {
+                game.bullets.push({
+                    x: player.x + player.width,
+                    y: player.y + player.height / 2,
+                    width: 15,
+                    height: 5,
+                    speed: 10,
+                    color: '#FFD700'
+                });
+                player.lastShot = now;
+            }
+        }
+
+        // Draw bullets
+        function drawBullets() {
+            game.bullets.forEach((bullet, index) => {
+                ctx.fillStyle = bullet.color;
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+
+                // Move bullet
+                bullet.x += bullet.speed;
+
+                // Remove if off screen
+                if (bullet.x > canvas.width) {
+                    game.bullets.splice(index, 1);
+                }
+            });
+        }
+
+        // Create explosion particles
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 20; i++) {
+                game.particles.push({
+                    x: x,
+                    y: y,
+                    size: Math.random() * 5 + 2,
+                    speedX: (Math.random() - 0.5) * 5,
+                    speedY: (Math.random() - 0.5) * 5,
+                    color: color,
+                    life: 30
+                });
+            }
+        }
+
+        // Draw particles
+        function drawParticles() {
+            game.particles.forEach((particle, index) => {
+                ctx.fillStyle = particle.color;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Move particle
+                particle.x += particle.speedX;
+                particle.y += particle.speedY;
+                particle.life--;
+
+                // Remove dead particles
+                if (particle.life <= 0) {
+                    game.particles.splice(index, 1);
+                }
+            });
+        }
+
+        // Check collisions
+        function checkCollisions() {
+            // Bullet vs Enemy
+            game.bullets.forEach((bullet, bIndex) => {
+                game.enemies.forEach((enemy, eIndex) => {
+                    if (
+                        bullet.x < enemy.x + enemy.width &&
+                        bullet.x + bullet.width > enemy.x &&
+                        bullet.y < enemy.y + enemy.height &&
+                        bullet.y + bullet.height > enemy.y
+                    ) {
+                        // Collision detected
+                        createExplosion(enemy.x, enemy.y + enemy.height / 2, '#FF8C00');
+                        game.score += 10;
+                        scoreElement.textContent = game.score;
+                        game.bullets.splice(bIndex, 1);
+                        game.enemies.splice(eIndex, 1);
+                    }
+                });
+            });
+
+            // Player vs Enemy
+            game.enemies.forEach((enemy, index) => {
+                if (
+                    player.x < enemy.x + enemy.width &&
+                    player.x + player.width > enemy.x &&
+                    player.y < enemy.y + enemy.height &&
+                    player.y + player.height > enemy.y
+                ) {
+                    // Collision detected
+                    createExplosion(player.x + player.width / 2, player.y + player.height / 2, '#FF0000');
+                    game.playerHealth -= 20;
+                    healthBar.style.width = game.playerHealth + '%';
+                    game.enemies.splice(index, 1);
+
+                    if (game.playerHealth <= 0) {
+                        endGame();
+                    }
+                }
+            });
+        }
+
+        // Update game state
+        function update() {
+            if (!game.running) return;
+
+            // Move player
+            if (keys.ArrowLeft && player.x > 0) player.x -= player.speed;
+            if (keys.ArrowRight && player.x < canvas.width - player.width) player.x += player.speed;
+            if (keys.ArrowUp && player.y > 0) player.y -= player.speed;
+            if (keys.ArrowDown && player.y < canvas.height - player.height) player.y += player.speed;
+
+            // Shoot bullets
+            if (keys.Space) {
+                createBullet();
+            }
+
+            // Create enemies
+            createEnemy();
+
+            // Check collisions
+            checkCollisions();
+
+            // Increase difficulty over time
+            if (game.score > 0 && game.score % 100 === 0) {
+                player.shootDelay = Math.max(100, player.shootDelay - 10);
+            }
+        }
+
+        // Draw everything
+        function draw() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw background with gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#1E90FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw clouds
+            drawClouds();
+
+            // Draw player
+            drawPlayer();
+
+            // Draw enemies
+            drawEnemies();
+
+            // Draw bullets
+            drawBullets();
+
+            // Draw particles
+            drawParticles();
+
+            // Draw HUD
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.font = '16px Arial';
+            ctx.fillText('Score: ' + game.score, 10, 25);
+        }
+
+        // Game loop
+        function gameLoop() {
+            update();
+            draw();
+            if (game.running) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // Start game
+        function startGame() {
+            startScreen.style.display = 'none';
+            game.running = true;
+            game.score = 0;
+            game.playerHealth = 100;
+            game.enemies = [];
+            game.bullets = [];
+            game.particles = [];
+            scoreElement.textContent = '0';
+            healthBar.style.width = '100%';
+            createClouds();
+            gameLoop();
+        }
+
+        // End game
+        function endGame() {
+            game.running = false;
+            gameOverScreen.style.display = 'block';
+            finalScoreElement.textContent = game.score;
+        }
+
+        // Restart game
+        function restartGame() {
+            gameOverScreen.style.display = 'none';
+            startGame();
+        }
+
+        // Keyboard event listeners
+        document.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) {
+                keys[e.key] = true;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) {
+                keys[e.key] = false;
+            }
+        });
+
+        // Prevent space bar from scrolling page
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ' && e.target === document.body) {
+                e.preventDefault();
+            }
+        });
+
+        // Touch controls for mobile
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        canvas.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            e.preventDefault();
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!game.running) return;
+            
+            const touchX = e.touches[0].clientX;
+            const touchY = e.touches[0].clientY;
+            
+            player.x = touchX - canvas.getBoundingClientRect().left - player.width / 2;
+            player.y = touchY - canvas.getBoundingClientRect().top - player.height / 2;
+            
+            // Keep player within bounds
+            player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+            player.y = Math.max(0, Math.min(canvas.height - player.height, player.y));
+            
+            e.preventDefault();
+        });
+
+        canvas.addEventListener('touchend', () => {
+            if (!game.running) return;
+            createBullet();
+        });
+
+        // Add decorative clouds in background
+        for (let i = 0; i < 5; i++) {
+            const cloud = document.createElement('div');
+            cloud.className = 'cloud';
+            cloud.style.width = Math.random() * 100 + 50 + 'px';
+            cloud.style.height = Math.random() * 60 + 30 + 'px';
+            cloud.style.left = Math.random() * 100 + 'vw';
+            cloud.style.top = Math.random() * 100 + 'vh';
+            cloud.style.animation = `cloudMove ${Math.random() * 30 + 20}s linear infinite`;
+            cloud.style.animationDelay = Math.random() * 20 + 's';
+            document.body.appendChild(cloud);
+        }
+    </script>
+</body>
+</html>
